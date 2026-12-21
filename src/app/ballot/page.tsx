@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trophy, Copy, Check, Award, UserRound, Vote as VoteIcon, Pause } from "lucide-react";
+import {
+  Trophy,
+  Copy,
+  Check,
+  Award,
+  UserRound,
+  Vote as VoteIcon,
+  Pause,
+  Download,
+  Loader2,
+} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import confetti from "canvas-confetti";
 import Header from "@/components/Header";
@@ -18,6 +28,7 @@ import {
   type Vote,
 } from "@/lib/meeting";
 import { useRequireMeeting } from "@/lib/use-meeting";
+import { downloadCertificate } from "@/lib/certificate-image";
 
 type View = "main" | "results";
 
@@ -44,6 +55,7 @@ export default function BallotPage() {
     "Table Topic": false,
   });
   const [certificate, setCertificate] = useState<BallotCategory | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   // Votes are tallied quietly in the background so winners can be revealed on
   // demand — only the per-category headcount is shown while voting is open.
@@ -301,6 +313,40 @@ export default function BallotPage() {
                 <p className="text-[16px] font-semibold opacity-90">{meeting.club_name}</p>
                 <p className="text-[14px] opacity-70">{dateLabel}</p>
               </div>
+              {(() => {
+                const result = winnerFor(certificate);
+                if (result.status !== "decided") return null;
+                return (
+                  <button
+                    disabled={downloading}
+                    onClick={async (e) => {
+                      // Don't let the click close the certificate overlay.
+                      e.stopPropagation();
+                      setDownloading(true);
+                      try {
+                        await downloadCertificate({
+                          category: certificate,
+                          names: result.names,
+                          clubName: meeting.club_name,
+                          dateLabel,
+                        });
+                      } catch {
+                        alert("Couldn't create the image. Please try again.");
+                      } finally {
+                        setDownloading(false);
+                      }
+                    }}
+                    className="mt-2 flex cursor-pointer items-center gap-2 rounded-lg bg-white px-6 py-3.5 text-[15px] font-semibold text-brand-blue disabled:opacity-70"
+                  >
+                    {downloading ? (
+                      <Loader2 size={16} className="animate-spin" />
+                    ) : (
+                      <Download size={16} />
+                    )}
+                    {downloading ? "Preparing image…" : "Download Image"}
+                  </button>
+                );
+              })()}
             </div>
 
             {/* Photo-op backdrop: point the winner here for the on-stage photo. */}
